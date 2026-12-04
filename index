@@ -1,0 +1,1640 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>早安圖生成器｜質感日安卡片製作</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Google Fonts: 思源宋體、思源黑體、霞鶩文楷、圓體 -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC:wght@400;700&family=Noto+Sans+TC:wght@400;500;700;900&family=Noto+Serif+TC:wght@400;600;700&family=Zen+Maru+Gothic:wght@500;700&display=swap"
+    rel="stylesheet"
+  />
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Noto Sans TC"', 'system-ui', 'sans-serif'],
+            serif: ['"Noto Serif TC"', 'serif'],
+            kai: ['"LXGW WenKai TC"', 'DFKai-SB', 'serif'],
+            round: ['"Zen Maru Gothic"', 'sans-serif'],
+          },
+          colors: {
+            cream: '#FAF8F5',
+            warmgray: '#F2EFE9',
+            ink: '#2C2A29',
+            linegreen: '#06C755',
+          },
+        },
+      },
+    };
+  </script>
+
+  <style>
+    body {
+      background-color: #FAF8F5;
+      color: #2C2A29;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    /* 自訂滑桿樣式 */
+    input[type='range'] {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 6px;
+      border-radius: 999px;
+      background: #E5E0D8;
+      outline: none;
+    }
+    input[type='range']::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #2C2A29;
+      cursor: pointer;
+      border: 2px solid #FFFFFF;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
+    }
+
+    /* 畫布容器與拖曳游標 */
+    #previewCanvas {
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    /* 隱藏捲軸但保留滾動 */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+  </style>
+</head>
+<body class="min-h-screen font-sans antialiased selection:bg-amber-200 selection:text-ink">
+
+  <!-- 頂部導覽列 -->
+  <header class="sticky top-0 z-30 bg-cream/90 backdrop-blur-md border-b border-stone-200/80">
+    <div class="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between">
+      <div class="flex items-center gap-2.5">
+        <div class="w-8 h-8 rounded-xl bg-amber-500 text-white flex items-center justify-center shadow-sm">
+          <!-- 太陽圖示 -->
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <circle cx="12" cy="12" r="4"></circle>
+            <path stroke-linecap="round" d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32l1.41-1.41"></path>
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-base sm:text-lg font-bold tracking-tight text-ink leading-tight">早安圖生成器</h1>
+          <p class="text-[11px] sm:text-xs text-stone-500">上傳照片・自動農曆・一鍵傳 LINE</p>
+        </div>
+      </div>
+
+      <!-- 畫布比例切換 -->
+      <div class="flex items-center bg-warmgray p-1 rounded-xl border border-stone-200/70">
+        <button
+          id="ratio45Btn"
+          type="button"
+          class="px-3 py-1.5 text-xs font-semibold rounded-lg transition-all bg-white text-ink shadow-sm"
+        >
+          4:5 貼文
+        </button>
+        <button
+          id="ratio916Btn"
+          type="button"
+          class="px-3 py-1.5 text-xs font-semibold rounded-lg transition-all text-stone-500 hover:text-ink"
+        >
+          9:16 限動
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- 主內容區：手機上下佈局（上方預覽固定）、電腦左右兩欄 -->
+  <main class="max-w-6xl mx-auto px-4 py-4 lg:py-6">
+    <div class="flex flex-col lg:flex-row gap-6 items-start">
+
+      <!-- 左欄（手機版上方）：畫布預覽與匯出按鈕 -->
+      <section class="w-full lg:w-[46%] lg:sticky lg:top-20 flex flex-col items-center gap-3">
+        <!-- 畫布外框 -->
+        <div class="w-full bg-warmgray/80 rounded-2xl p-3 sm:p-4 border border-stone-200/80 shadow-inner flex flex-col items-center">
+          <div class="relative w-full flex justify-center items-center">
+            <canvas
+              id="previewCanvas"
+              class="max-h-[46vh] lg:max-h-[66vh] w-auto max-w-full rounded-xl shadow-lg cursor-grab active:cursor-grabbing bg-stone-800"
+            ></canvas>
+          </div>
+
+          <!-- 拖曳提示與重置位置 -->
+          <div class="w-full mt-2.5 flex items-center justify-between text-xs text-stone-500 px-1">
+            <span class="flex items-center gap-1.5">
+              <svg class="w-3.5 h-3.5 text-amber-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M7 11.5V14m0-2.5v-6a1.5 1.5 0 113 0m-3 6a1.5 1.5 0 00-3 0v2a7.5 7.5 0 0015 0v-5a1.5 1.5 0 00-3 0m-6-3V11m0-5.5v-1a1.5 1.5 0 013 0v1m0 0V11m0-5.5a1.5 1.5 0 013 0v3m0 0V11"></path>
+              </svg>
+              可直接拖曳畫布上的日期與文字
+            </span>
+            <button
+              id="resetPosBtn"
+              type="button"
+              class="text-stone-600 hover:text-ink underline underline-offset-2 font-medium py-1 px-1.5 rounded"
+            >
+              重置位置
+            </button>
+          </div>
+        </div>
+
+        <!-- 匯出與分享操作列 -->
+        <div class="w-full grid grid-cols-3 gap-2.5">
+          <button
+            id="shareLineBtn"
+            type="button"
+            class="col-span-3 sm:col-span-1 flex items-center justify-center gap-2 py-3 px-4 rounded-xl bg-linegreen hover:bg-[#05b34c] active:scale-[0.98] text-white font-bold text-sm shadow-sm transition-all"
+          >
+            <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24">
+              <path d="M19.365 9.863c.349 0 .63.285.63.631 0 .345-.281.63-.63.63H17.61v1.125h1.755c.349 0 .63.283.63.63 0 .344-.281.629-.63.629h-2.386c-.345 0-.627-.285-.627-.629V8.108c0-.345.282-.63.63-.63h2.386c.346 0 .627.285.627.63 0 .349-.281.63-.63.63H17.61v1.125h1.755zm-3.855 3.016c0 .27-.174.51-.432.596-.064.021-.133.031-.199.031-.211 0-.391-.09-.51-.25l-2.443-3.317v2.94c0 .344-.279.629-.631.629-.346 0-.626-.285-.626-.629V8.108c0-.27.173-.51.43-.595.06-.023.136-.033.194-.033.195 0 .375.104.495.254l2.462 3.33V8.108c0-.345.282-.63.63-.63.345 0 .63.285.63.63v4.771zm-5.741 0c0 .344-.282.629-.631.629-.345 0-.627-.285-.627-.629V8.108c0-.345.282-.63.63-.63.346 0 .628.285.628.63v4.771zm-2.466.629H4.917c-.345 0-.63-.285-.63-.629V8.108c0-.345.285-.63.63-.63.348 0 .63.285.63.63v4.141h1.756c.348 0 .629.283.629.63 0 .344-.282.629-.629.629M24 10.314C24 4.943 18.615.572 12 .572S0 4.943 0 10.314c0 4.811 4.27 8.842 10.035 9.608.391.082.923.258 1.058.59.12.301.079.766.038 1.08l-.164 1.02c-.045.301-.24 1.186 1.049.645 1.291-.539 6.916-4.078 9.436-6.975C23.176 14.393 24 12.458 24 10.314"/>
+            </svg>
+            分享到 LINE
+          </button>
+
+          <button
+            id="copyImgBtn"
+            type="button"
+            class="col-span-3 sm:col-span-1 flex items-center justify-center gap-2 py-3 px-4 rounded-xl bg-white hover:bg-stone-50 active:scale-[0.98] text-ink font-semibold text-sm border border-stone-300 shadow-sm transition-all"
+          >
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+              <path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"></path>
+            </svg>
+            複製圖片
+          </button>
+
+          <button
+            id="downloadBtn"
+            type="button"
+            class="col-span-3 sm:col-span-1 flex items-center justify-center gap-2 py-3 px-4 rounded-xl bg-ink hover:bg-stone-800 active:scale-[0.98] text-white font-semibold text-sm shadow-sm transition-all"
+          >
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path>
+            </svg>
+            下載 PNG
+          </button>
+        </div>
+      </section>
+
+      <!-- 右欄（手機版下方）：編輯控制面板 -->
+      <section class="w-full lg:w-[54%] flex flex-col gap-4 pb-12">
+
+        <!-- 1. 圖片上傳區 -->
+        <div class="bg-white rounded-2xl p-4 sm:p-5 border border-stone-200/80 shadow-sm">
+          <div class="flex items-center justify-between mb-3">
+            <h2 class="text-sm font-bold text-ink flex items-center gap-2">
+              <span class="w-5 h-5 rounded-full bg-amber-100 text-amber-700 text-xs flex items-center justify-center font-bold">1</span>
+              背景照片
+            </h2>
+            <button
+              id="resetBgBtn"
+              type="button"
+              class="hidden text-xs text-stone-500 hover:text-ink underline underline-offset-2"
+            >
+              恢復預設晨光背景
+            </button>
+          </div>
+
+          <label
+            id="dropZone"
+            for="imageInput"
+            class="flex flex-col items-center justify-center w-full py-5 px-4 border-2 border-dashed border-stone-300 hover:border-amber-500 hover:bg-amber-50/40 rounded-xl cursor-pointer transition-colors text-center"
+          >
+            <svg class="w-7 h-7 text-stone-400 mb-1.5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"></path>
+            </svg>
+            <span class="text-sm font-semibold text-ink">點擊上傳照片，或直接拖曳到此處</span>
+            <span class="text-xs text-stone-400 mt-0.5">支援 JPG、PNG、WebP（自動裁切不變形）</span>
+            <input id="imageInput" type="file" accept="image/jpeg,image/png,image/webp" class="hidden" />
+          </label>
+
+          <!-- 照片縮放與暗角遮罩 -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-4 pt-3 border-t border-stone-100">
+            <div>
+              <div class="flex justify-between text-xs font-medium text-stone-600 mb-1.5">
+                <span>圖片縮放</span>
+                <span id="zoomVal" class="tabular-nums text-stone-400">100%</span>
+              </div>
+              <input id="zoomRange" type="range" min="1" max="2.5" step="0.05" value="1" class="w-full" />
+            </div>
+            <div>
+              <div class="flex justify-between text-xs font-medium text-stone-600 mb-1.5">
+                <span>背景微暗遮罩</span>
+                <span id="overlayVal" class="tabular-nums text-stone-400">25%</span>
+              </div>
+              <input id="overlayRange" type="range" min="0" max="0.75" step="0.05" value="0.25" class="w-full" />
+            </div>
+          </div>
+        </div>
+
+        <!-- 2. 版型風格選擇 -->
+        <div class="bg-white rounded-2xl p-4 sm:p-5 border border-stone-200/80 shadow-sm">
+          <h2 class="text-sm font-bold text-ink flex items-center gap-2 mb-3">
+            <span class="w-5 h-5 rounded-full bg-amber-100 text-amber-700 text-xs flex items-center justify-center font-bold">2</span>
+            版型風格
+          </h2>
+
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5" id="templateGrid">
+            <button
+              type="button"
+              data-template="literary"
+              class="template-btn p-3 rounded-xl border-2 border-amber-500 bg-amber-50/50 text-left transition-all"
+            >
+              <div class="text-sm font-serif font-bold text-ink">質感文青</div>
+              <div class="text-[11px] text-stone-500 mt-0.5">細線留白・宋體</div>
+            </button>
+
+            <button
+              type="button"
+              data-template="elder"
+              class="template-btn p-3 rounded-xl border border-stone-200 hover:border-stone-300 bg-white text-left transition-all"
+            >
+              <div class="text-sm font-sans font-black text-amber-600">經典長輩</div>
+              <div class="text-[11px] text-stone-500 mt-0.5">金字白邊・超醒目</div>
+            </button>
+
+            <button
+              type="button"
+              data-template="calendar"
+              class="template-btn p-3 rounded-xl border border-stone-200 hover:border-stone-300 bg-white text-left transition-all"
+            >
+              <div class="text-sm font-round font-bold text-ink">溫馨日曆</div>
+              <div class="text-[11px] text-stone-500 mt-0.5">霧面卡片・大日期</div>
+            </button>
+
+            <button
+              type="button"
+              data-template="calligraphy"
+              class="template-btn p-3 rounded-xl border border-stone-200 hover:border-stone-300 bg-white text-left transition-all"
+            >
+              <div class="text-sm font-kai font-bold text-ink">書法意境</div>
+              <div class="text-[11px] text-stone-500 mt-0.5">文楷字體・紅印章</div>
+            </button>
+          </div>
+        </div>
+
+        <!-- 3. 日期與農曆設定 -->
+        <div class="bg-white rounded-2xl p-4 sm:p-5 border border-stone-200/80 shadow-sm">
+          <h2 class="text-sm font-bold text-ink flex items-center gap-2 mb-3">
+            <span class="w-5 h-5 rounded-full bg-amber-100 text-amber-700 text-xs flex items-center justify-center font-bold">3</span>
+            日期與農曆
+          </h2>
+
+          <div class="flex flex-col sm:flex-row sm:items-center gap-3">
+            <div class="flex-1">
+              <label for="dateInput" class="block text-xs font-medium text-stone-500 mb-1">選擇日期（預設今日）</label>
+              <input
+                id="dateInput"
+                type="date"
+                class="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 bg-cream/50 text-sm font-medium text-ink focus:outline-none focus:ring-2 focus:ring-amber-400"
+              />
+            </div>
+
+            <!-- 農曆開關 -->
+            <div class="flex items-center justify-between sm:justify-start gap-3 sm:pt-5 px-3.5 py-2.5 sm:py-0 rounded-xl bg-warmgray/60 sm:bg-transparent">
+              <div>
+                <div class="text-sm font-semibold text-ink">顯示農曆</div>
+                <div id="lunarPreviewText" class="text-xs text-stone-500">農曆載入中...</div>
+              </div>
+              <label class="relative inline-flex items-center cursor-pointer">
+                <input id="showLunarToggle" type="checkbox" checked class="sr-only peer" />
+                <div class="w-11 h-6 bg-stone-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-stone-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-amber-500"></div>
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <!-- 4. 文字內容 -->
+        <div class="bg-white rounded-2xl p-4 sm:p-5 border border-stone-200/80 shadow-sm">
+          <div class="flex items-center justify-between mb-3">
+            <h2 class="text-sm font-bold text-ink flex items-center gap-2">
+              <span class="w-5 h-5 rounded-full bg-amber-100 text-amber-700 text-xs flex items-center justify-center font-bold">4</span>
+              早安文字
+            </h2>
+            <button
+              id="randomQuoteBtn"
+              type="button"
+              class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-100/80 hover:bg-amber-200/80 text-amber-900 text-xs font-semibold transition-colors"
+            >
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path>
+              </svg>
+              隨機換一句
+            </button>
+          </div>
+
+          <div class="space-y-3">
+            <div>
+              <label for="titleInput" class="block text-xs font-medium text-stone-500 mb-1">主標題</label>
+              <input
+                id="titleInput"
+                type="text"
+                value="早安"
+                placeholder="輸入主標題，例如：早安"
+                class="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 bg-cream/40 text-sm font-medium text-ink focus:outline-none focus:ring-2 focus:ring-amber-400"
+              />
+            </div>
+            <div>
+              <label for="subtitleInput" class="block text-xs font-medium text-stone-500 mb-1">問候語（支援換行）</label>
+              <textarea
+                id="subtitleInput"
+                rows="2"
+                placeholder="輸入問候語..."
+                class="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 bg-cream/40 text-sm font-medium text-ink focus:outline-none focus:ring-2 focus:ring-amber-400 resize-none"
+              >美好的一天</textarea>
+            </div>
+          </div>
+        </div>
+
+        <!-- 5. 進階微調（可收合） -->
+        <div class="bg-white rounded-2xl border border-stone-200/80 shadow-sm overflow-hidden">
+          <button
+            id="advancedToggleBtn"
+            type="button"
+            class="w-full px-4 sm:px-5 py-3.5 flex items-center justify-between text-left hover:bg-stone-50/80 transition-colors"
+          >
+            <span class="text-sm font-bold text-ink flex items-center gap-2">
+              <span class="w-5 h-5 rounded-full bg-stone-200 text-stone-700 text-xs flex items-center justify-center font-bold">5</span>
+              進階微調（字型、大小、顏色、陰影）
+            </span>
+            <svg id="advancedChevron" class="w-4 h-4 text-stone-500 transition-transform duration-200" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"></path>
+            </svg>
+          </button>
+
+          <div id="advancedPanel" class="hidden px-4 sm:px-5 pb-5 pt-2 border-t border-stone-100 space-y-4">
+            <!-- 字型選擇 -->
+            <div>
+              <label class="block text-xs font-medium text-stone-500 mb-2">字型切換</label>
+              <div class="grid grid-cols-2 sm:grid-cols-4 gap-2" id="fontSelector">
+                <button type="button" data-font="Noto Serif TC" class="font-btn py-2 px-2.5 rounded-xl border-2 border-amber-500 bg-amber-50/50 text-xs font-serif font-bold text-ink">思源宋體</button>
+                <button type="button" data-font="Noto Sans TC" class="font-btn py-2 px-2.5 rounded-xl border border-stone-200 bg-white text-xs font-sans font-bold text-ink">思源黑體</button>
+                <button type="button" data-font="LXGW WenKai TC" class="font-btn py-2 px-2.5 rounded-xl border border-stone-200 bg-white text-xs font-kai font-bold text-ink">霞鶩文楷</button>
+                <button type="button" data-font="Zen Maru Gothic" class="font-btn py-2 px-2.5 rounded-xl border border-stone-200 bg-white text-xs font-round font-bold text-ink">圓體</button>
+              </div>
+            </div>
+
+            <!-- 字體大小縮放 -->
+            <div>
+              <div class="flex justify-between text-xs font-medium text-stone-600 mb-1.5">
+                <span>文字大小縮放</span>
+                <span id="fontScaleVal" class="tabular-nums text-stone-400">100%</span>
+              </div>
+              <input id="fontScaleRange" type="range" min="0.7" max="1.45" step="0.05" value="1" class="w-full" />
+            </div>
+
+            <!-- 文字顏色 -->
+            <div>
+              <label class="block text-xs font-medium text-stone-500 mb-2">文字顏色</label>
+              <div class="flex items-center gap-2.5 flex-wrap">
+                <button type="button" data-color="#FFFFFF" class="color-swatch w-7 h-7 rounded-full bg-white border-2 border-amber-500 shadow-sm" title="純白"></button>
+                <button type="button" data-color="#FFF8E7" class="color-swatch w-7 h-7 rounded-full bg-[#FFF8E7] border border-stone-300 shadow-sm" title="暖米白"></button>
+                <button type="button" data-color="#FFE066" class="color-swatch w-7 h-7 rounded-full bg-[#FFE066] border border-stone-300 shadow-sm" title="晨曦金"></button>
+                <button type="button" data-color="#FFD1DC" class="color-swatch w-7 h-7 rounded-full bg-[#FFD1DC] border border-stone-300 shadow-sm" title="柔櫻粉"></button>
+                <button type="button" data-color="#2C2A29" class="color-swatch w-7 h-7 rounded-full bg-[#2C2A29] border border-stone-300 shadow-sm" title="墨炭黑"></button>
+                <label class="inline-flex items-center gap-1.5 text-xs text-stone-600 bg-warmgray px-2.5 py-1.5 rounded-lg cursor-pointer border border-stone-200">
+                  <span>自訂</span>
+                  <input id="customColorInput" type="color" value="#FFFFFF" class="w-5 h-5 rounded cursor-pointer border-0 bg-transparent p-0" />
+                </label>
+              </div>
+            </div>
+
+            <!-- 文字陰影與描邊開關 -->
+            <div class="flex flex-wrap gap-4 pt-1">
+              <label class="inline-flex items-center gap-2 cursor-pointer text-xs font-semibold text-stone-700">
+                <input id="shadowToggle" type="checkbox" checked class="w-4 h-4 rounded accent-amber-500" />
+                文字柔和陰影
+              </label>
+              <label class="inline-flex items-center gap-2 cursor-pointer text-xs font-semibold text-stone-700">
+                <input id="strokeToggle" type="checkbox" class="w-4 h-4 rounded accent-amber-500" />
+                文字外框描邊
+              </label>
+            </div>
+          </div>
+        </div>
+
+      </section>
+    </div>
+  </main>
+
+  <!-- Toast 提示訊息（取代 alert） -->
+  <div
+    id="toast"
+    class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 px-5 py-3 rounded-2xl bg-ink/95 text-white text-sm font-medium shadow-xl opacity-0 pointer-events-none transition-all duration-300 translate-y-3 max-w-[90vw] text-center"
+  ></div>
+
+  <script>
+    /**
+     * 早安圖生成器核心邏輯
+     * 支援：4:5 / 9:16 高解析度 Canvas 繪製、四種版型、準確農曆換算、
+     * 滑鼠與觸控拖曳區塊、原生分享到 LINE 與一鍵複製圖片。
+     */
+    (function () {
+      // ==========================================
+      // 1. 狀態管理與預設設定
+      // ==========================================
+      const QUOTES = [
+        '美好的一天',
+        '願你今天也被溫柔以待',
+        '晨光正好，祝你順心平安',
+        '新的一天，帶著微笑出發吧',
+        '願好心情與好運都如期而至',
+        '喝杯熱茶，慢慢迎接今天的美好',
+        '平安喜樂，一切順遂',
+        '陽光溫暖，歲月靜好，早安',
+        '今天的你，也一定會閃閃發光',
+        '心中有光，每天都是好天氣',
+        '祝福你健康平安，萬事如意',
+        '放下昨日疲憊，擁抱嶄新清晨',
+        '願微風輕拂，帶給你滿滿元氣',
+        '簡單生活，快樂度過每一天',
+        '早安，願今天充滿驚喜與收穫',
+        '保持好心情，好事正在發生',
+        '願你所行皆坦途，所遇皆溫暖',
+        '晨安，祝你今天事事順心'
+      ];
+
+      // 各版型預設配置（座標皆為 0~1 相對比例，切換 4:5 與 9:16 自動適應）
+      const TEMPLATE_DEFAULTS = {
+        literary: {
+          font: 'Noto Serif TC',
+          color: '#FFFFFF',
+          shadow: true,
+          stroke: false,
+          datePos: { x: 0.5, y: 0.16 },
+          textPos: { x: 0.5, y: 0.80 }
+        },
+        elder: {
+          font: 'Noto Sans TC',
+          color: '#FFE066',
+          shadow: true,
+          stroke: true,
+          datePos: { x: 0.5, y: 0.14 },
+          textPos: { x: 0.5, y: 0.78 }
+        },
+        calendar: {
+          font: 'Zen Maru Gothic',
+          color: '#FFFFFF',
+          shadow: true,
+          stroke: false,
+          datePos: { x: 0.5, y: 0.25 },
+          textPos: { x: 0.5, y: 0.78 }
+        },
+        calligraphy: {
+          font: 'LXGW WenKai TC',
+          color: '#FFF8E7',
+          shadow: true,
+          stroke: false,
+          datePos: { x: 0.5, y: 0.16 },
+          textPos: { x: 0.5, y: 0.78 }
+        }
+      };
+
+      const state = {
+        ratio: '4:5', // '4:5' (1080x1350) | '9:16' (1080x1920)
+        template: 'literary',
+        image: null, // HTMLImageElement | null
+        imageZoom: 1.0,
+        overlayOpacity: 0.25,
+        dateStr: getTodayISO(),
+        showLunar: true,
+        title: '早安',
+        subtitle: '美好的一天',
+        fontFamily: 'Noto Serif TC',
+        fontScale: 1.0,
+        textColor: '#FFFFFF',
+        textShadow: true,
+        textStroke: false,
+        datePos: { ...TEMPLATE_DEFAULTS.literary.datePos },
+        textPos: { ...TEMPLATE_DEFAULTS.literary.textPos },
+        activeBlock: null, // 'date' | 'text' | null
+        isDragging: false,
+        dragOffset: { x: 0, y: 0 }
+      };
+
+      // 儲存繪製時算出的點擊判定範圍（Canvas 內部像素座標）
+      let hitBoxes = {
+        date: { x: 0, y: 0, w: 0, h: 0 },
+        text: { x: 0, y: 0, w: 0, h: 0 }
+      };
+
+      // ==========================================
+      // 2. DOM 元素參照
+      // ==========================================
+      const canvas = document.getElementById('previewCanvas');
+      const ctx = canvas.getContext('2d');
+
+      const ratio45Btn = document.getElementById('ratio45Btn');
+      const ratio916Btn = document.getElementById('ratio916Btn');
+      const resetPosBtn = document.getElementById('resetPosBtn');
+      const shareLineBtn = document.getElementById('shareLineBtn');
+      const copyImgBtn = document.getElementById('copyImgBtn');
+      const downloadBtn = document.getElementById('downloadBtn');
+
+      const dropZone = document.getElementById('dropZone');
+      const imageInput = document.getElementById('imageInput');
+      const resetBgBtn = document.getElementById('resetBgBtn');
+      const zoomRange = document.getElementById('zoomRange');
+      const zoomVal = document.getElementById('zoomVal');
+      const overlayRange = document.getElementById('overlayRange');
+      const overlayVal = document.getElementById('overlayVal');
+
+      const templateBtns = document.querySelectorAll('.template-btn');
+      const dateInput = document.getElementById('dateInput');
+      const showLunarToggle = document.getElementById('showLunarToggle');
+      const lunarPreviewText = document.getElementById('lunarPreviewText');
+
+      const titleInput = document.getElementById('titleInput');
+      const subtitleInput = document.getElementById('subtitleInput');
+      const randomQuoteBtn = document.getElementById('randomQuoteBtn');
+
+      const advancedToggleBtn = document.getElementById('advancedToggleBtn');
+      const advancedPanel = document.getElementById('advancedPanel');
+      const advancedChevron = document.getElementById('advancedChevron');
+      const fontBtns = document.querySelectorAll('.font-btn');
+      const fontScaleRange = document.getElementById('fontScaleRange');
+      const fontScaleVal = document.getElementById('fontScaleVal');
+      const colorSwatches = document.querySelectorAll('.color-swatch');
+      const customColorInput = document.getElementById('customColorInput');
+      const shadowToggle = document.getElementById('shadowToggle');
+      const strokeToggle = document.getElementById('strokeToggle');
+      const toastEl = document.getElementById('toast');
+
+      // ==========================================
+      // 3. 日期與農曆換算工具
+      // ==========================================
+      function getTodayISO() {
+        const now = new Date();
+        const y = now.getFullYear();
+        const m = String(now.getMonth() + 1).padStart(2, '0');
+        const d = String(now.getDate()).padStart(2, '0');
+        return `${y}-${m}-${d}`;
+      }
+
+      /**
+       * 解析 YYYY-MM-DD 為本地 Date 物件，避免時區偏移
+       */
+      function parseLocalDate(isoStr) {
+        if (!isoStr) return new Date();
+        const [y, m, d] = isoStr.split('-').map(Number);
+        return new Date(y, m - 1, d);
+      }
+
+      /**
+       * 轉換為自然繁體中文農曆格式（例：農曆十月廿七、農曆正月初五）
+       */
+      function getLunarDateText(date) {
+        try {
+          const formatter = new Intl.DateTimeFormat('zh-TW-u-ca-chinese', {
+            month: 'long',
+            day: 'numeric'
+          });
+          const parts = formatter.formatToParts(date);
+          let monthStr = '';
+          let dayNum = 1;
+
+          for (const p of parts) {
+            if (p.type === 'month') monthStr = p.value;
+            if (p.type === 'day') dayNum = parseInt(p.value, 10);
+          }
+
+          // 將數字日轉為傳統初一～三十
+          const cnNums = ['', '一', '二', '三', '四', '五', '六', '七', '八', '九', '十'];
+          let dayStr = '';
+          if (dayNum <= 10) {
+            dayStr = '初' + cnNums[dayNum];
+          } else if (dayNum < 20) {
+            dayStr = '十' + cnNums[dayNum - 10];
+          } else if (dayNum === 20) {
+            dayStr = '二十';
+          } else if (dayNum < 30) {
+            dayStr = '廿' + cnNums[dayNum - 20];
+          } else {
+            dayStr = '三十';
+          }
+
+          // 確保月份格式自然（例：10月 -> 十月，若已是中文則保留）
+          const monthMap = {
+            '1月': '正月', '2月': '二月', '3月': '三月', '4月': '四月',
+            '5月': '五月', '6月': '六月', '7月': '七月', '8月': '八月',
+            '9月': '九月', '10月': '十月', '11月': '冬月', '12月': '臘月'
+          };
+          if (monthMap[monthStr]) {
+            monthStr = monthMap[monthStr];
+          }
+
+          return `農曆${monthStr}${dayStr}`;
+        } catch (err) {
+          return '';
+        }
+      }
+
+      function getDateInfo() {
+        const date = parseLocalDate(state.dateStr);
+        const weekdays = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'];
+        const shortWeekdays = ['週日', '週一', '週二', '週三', '週四', '週五', '週六'];
+        const y = date.getFullYear();
+        const m = date.getMonth() + 1;
+        const d = date.getDate();
+        const lunar = getLunarDateText(date);
+
+        return {
+          year: y,
+          month: m,
+          day: d,
+          monthPad: String(m).padStart(2, '0'),
+          dayPad: String(d).padStart(2, '0'),
+          weekday: weekdays[date.getDay()],
+          shortWeekday: shortWeekdays[date.getDay()],
+          lunar
+        };
+      }
+
+      // ==========================================
+      // 4. Canvas 繪製核心
+      // ==========================================
+      function getCanvasDimensions() {
+        return state.ratio === '9:16'
+          ? { width: 1080, height: 1920 }
+          : { width: 1080, height: 1350 };
+      }
+
+      /**
+       * 繪製預設晨光風景漸層示意圖（未上傳照片前顯示）
+       */
+      function drawDefaultMorningScene(w, h) {
+        // 晨曦天空漸層
+        const skyGrad = ctx.createLinearGradient(0, 0, 0, h);
+        skyGrad.addColorStop(0, '#2C3E66');
+        skyGrad.addColorStop(0.32, '#7B6D8D');
+        skyGrad.addColorStop(0.58, '#E09F7D');
+        skyGrad.addColorStop(0.78, '#F6D3A8');
+        skyGrad.addColorStop(1, '#3D4C53');
+        ctx.fillStyle = skyGrad;
+        ctx.fillRect(0, 0, w, h);
+
+        // 柔和朝陽微光
+        const sunX = w * 0.5;
+        const sunY = h * 0.56;
+        const sunGlow = ctx.createRadialGradient(sunX, sunY, 20, sunX, sunY, w * 0.55);
+        sunGlow.addColorStop(0, 'rgba(255, 248, 220, 0.92)');
+        sunGlow.addColorStop(0.25, 'rgba(255, 214, 153, 0.45)');
+        sunGlow.addColorStop(1, 'rgba(255, 214, 153, 0)');
+        ctx.fillStyle = sunGlow;
+        ctx.fillRect(0, 0, w, h);
+
+        // 遠山層次 1
+        ctx.fillStyle = 'rgba(74, 85, 104, 0.55)';
+        ctx.beginPath();
+        ctx.moveTo(0, h * 0.68);
+        ctx.quadraticCurveTo(w * 0.25, h * 0.56, w * 0.52, h * 0.66);
+        ctx.quadraticCurveTo(w * 0.78, h * 0.74, w, h * 0.62);
+        ctx.lineTo(w, h);
+        ctx.lineTo(0, h);
+        ctx.closePath();
+        ctx.fill();
+
+        // 近山層次 2
+        ctx.fillStyle = 'rgba(42, 54, 66, 0.78)';
+        ctx.beginPath();
+        ctx.moveTo(0, h * 0.76);
+        ctx.quadraticCurveTo(w * 0.32, h * 0.82, w * 0.65, h * 0.71);
+        ctx.quadraticCurveTo(w * 0.85, h * 0.65, w, h * 0.74);
+        ctx.lineTo(w, h);
+        ctx.lineTo(0, h);
+        ctx.closePath();
+        ctx.fill();
+
+        // 晨霧柔光
+        const mistGrad = ctx.createLinearGradient(0, h * 0.62, 0, h * 0.85);
+        mistGrad.addColorStop(0, 'rgba(255, 244, 230, 0)');
+        mistGrad.addColorStop(0.5, 'rgba(255, 244, 230, 0.14)');
+        mistGrad.addColorStop(1, 'rgba(255, 244, 230, 0)');
+        ctx.fillStyle = mistGrad;
+        ctx.fillRect(0, h * 0.62, w, h * 0.23);
+      }
+
+      /**
+       * 繪製使用者上傳的照片（cover 模式填滿並支援縮放）
+       */
+      function drawUploadedImage(w, h) {
+        const img = state.image;
+        const imgRatio = img.width / img.height;
+        const canvasRatio = w / h;
+
+        let drawW, drawH;
+        if (imgRatio > canvasRatio) {
+          drawH = h * state.imageZoom;
+          drawW = drawH * imgRatio;
+        } else {
+          drawW = w * state.imageZoom;
+          drawH = drawW / imgRatio;
+        }
+
+        const offsetX = (w - drawW) / 2;
+        const offsetY = (h - drawH) / 2;
+        ctx.drawImage(img, offsetX, offsetY, drawW, drawH);
+      }
+
+      /**
+       * 繪製圓角矩形輔助函式
+       */
+      function drawRoundedRect(x, y, w, h, r) {
+        ctx.beginPath();
+        ctx.moveTo(x + r, y);
+        ctx.arcTo(x + w, y, x + w, y + h, r);
+        ctx.arcTo(x + w, y + h, x, y + h, r);
+        ctx.arcTo(x, y + h, x, y, r);
+        ctx.arcTo(x, y, x + w, y, r);
+        ctx.closePath();
+      }
+
+      /**
+       * 套用文字陰影設定
+       */
+      function applyTextShadow(enable, blur = 18, color = 'rgba(0, 0, 0, 0.45)', offsetY = 4) {
+        if (enable) {
+          ctx.shadowColor = color;
+          ctx.shadowBlur = blur;
+          ctx.shadowOffsetX = 0;
+          ctx.shadowOffsetY = offsetY;
+        } else {
+          ctx.shadowColor = 'transparent';
+          ctx.shadowBlur = 0;
+          ctx.shadowOffsetX = 0;
+          ctx.shadowOffsetY = 0;
+        }
+      }
+
+      /**
+       * 主繪圖函式
+       * @param {boolean} isExporting - 匯出時設為 true，自動隱藏虛線拖曳提示框
+       */
+      function renderCanvas(isExporting = false) {
+        const { width: w, height: h } = getCanvasDimensions();
+        if (canvas.width !== w || canvas.height !== h) {
+          canvas.width = w;
+          canvas.height = h;
+        }
+
+        ctx.clearRect(0, 0, w, h);
+
+        // 1. 繪製背景
+        if (state.image) {
+          drawUploadedImage(w, h);
+        } else {
+          drawDefaultMorningScene(w, h);
+        }
+
+        // 2. 繪製背景微暗遮罩 + 文青上下柔和漸層
+        if (state.overlayOpacity > 0) {
+          ctx.fillStyle = `rgba(18, 16, 15, ${state.overlayOpacity})`;
+          ctx.fillRect(0, 0, w, h);
+        }
+
+        if (state.template === 'literary') {
+          const topGrad = ctx.createLinearGradient(0, 0, 0, h * 0.35);
+          topGrad.addColorStop(0, 'rgba(0, 0, 0, 0.36)');
+          topGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+          ctx.fillStyle = topGrad;
+          ctx.fillRect(0, 0, w, h * 0.35);
+
+          const botGrad = ctx.createLinearGradient(0, h * 0.62, 0, h);
+          botGrad.addColorStop(0, 'rgba(0, 0, 0, 0)');
+          botGrad.addColorStop(1, 'rgba(0, 0, 0, 0.52)');
+          ctx.fillStyle = botGrad;
+          ctx.fillRect(0, h * 0.62, w, h * 0.38);
+        }
+
+        // 3. 依照版型繪製日期區塊與文字區塊
+        const info = getDateInfo();
+        const scale = state.fontScale;
+        const font = `"${state.fontFamily}", "Noto Serif TC", sans-serif`;
+
+        const dateX = state.datePos.x * w;
+        const dateY = state.datePos.y * h;
+        const textX = state.textPos.x * w;
+        const textY = state.textPos.y * h;
+
+        if (state.template === 'literary') {
+          drawLiteraryTemplate(info, dateX, dateY, textX, textY, scale, font);
+        } else if (state.template === 'elder') {
+          drawElderTemplate(info, dateX, dateY, textX, textY, scale, font);
+        } else if (state.template === 'calendar') {
+          drawCalendarTemplate(info, dateX, dateY, textX, textY, scale, font);
+        } else if (state.template === 'calligraphy') {
+          drawCalligraphyTemplate(info, dateX, dateY, textX, textY, scale, font);
+        }
+
+        // 4. 若非匯出狀態且有選取區塊，繪製柔和虛線框
+        if (!isExporting && state.activeBlock) {
+          const box = hitBoxes[state.activeBlock];
+          if (box) {
+            ctx.save();
+            applyTextShadow(false);
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+            ctx.lineWidth = 3;
+            ctx.setLineDash([12, 10]);
+            drawRoundedRect(box.x, box.y, box.w, box.h, 16);
+            ctx.stroke();
+            ctx.restore();
+          }
+        }
+      }
+
+      // --- 版型 A：質感文青風 ---
+      function drawLiteraryTemplate(info, dateX, dateY, textX, textY, scale, font) {
+        ctx.save();
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = state.textColor;
+
+        // 日期區塊
+        applyTextShadow(state.textShadow, 16, 'rgba(0,0,0,0.45)', 3);
+        const dateMainSize = Math.round(42 * scale);
+        const lunarSize = Math.round(28 * scale);
+
+        ctx.font = `600 ${dateMainSize}px ${font}`;
+        const dateLine = `${info.year} . ${info.monthPad} . ${info.dayPad}  ${info.weekday}`;
+        const dateWidth = ctx.measureText(dateLine).width;
+        if (state.textStroke) {
+          ctx.lineWidth = 6;
+          ctx.strokeStyle = 'rgba(0,0,0,0.55)';
+          ctx.strokeText(dateLine, dateX, dateY);
+        }
+        ctx.fillText(dateLine, dateX, dateY);
+
+        let dateBlockH = dateMainSize + 24;
+        if (state.showLunar && info.lunar) {
+          ctx.font = `400 ${lunarSize}px ${font}`;
+          ctx.globalAlpha = 0.88;
+          ctx.fillText(info.lunar, dateX, dateY + dateMainSize * 1.15);
+          ctx.globalAlpha = 1;
+          dateBlockH += lunarSize + 22;
+        }
+
+        // 細緻裝飾短線
+        ctx.beginPath();
+        ctx.strokeStyle = state.textColor;
+        ctx.globalAlpha = 0.6;
+        ctx.lineWidth = 2;
+        const lineY = dateY + (state.showLunar ? dateMainSize * 1.8 : dateMainSize * 0.9);
+        ctx.moveTo(dateX - 50, lineY);
+        ctx.lineTo(dateX + 50, lineY);
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+
+        hitBoxes.date = {
+          x: dateX - Math.max(dateWidth, 260) / 2 - 30,
+          y: dateY - dateMainSize * 0.8,
+          w: Math.max(dateWidth, 260) + 60,
+          h: dateBlockH + 34
+        };
+
+        // 文字區塊
+        const titleSize = Math.round(92 * scale);
+        const subSize = Math.round(42 * scale);
+        const lines = (state.subtitle || '').split('\n').filter((l) => l.trim() !== '');
+
+        ctx.font = `700 ${titleSize}px ${font}`;
+        const titleW = ctx.measureText(state.title).width;
+        if (state.textStroke) {
+          ctx.lineWidth = 8;
+          ctx.strokeStyle = 'rgba(0,0,0,0.55)';
+          ctx.strokeText(state.title, textX, textY);
+        }
+        ctx.fillText(state.title, textX, textY);
+
+        let maxSubW = titleW;
+        ctx.font = `400 ${subSize}px ${font}`;
+        lines.forEach((line, idx) => {
+          const ly = textY + titleSize * 0.92 + idx * (subSize * 1.45);
+          maxSubW = Math.max(maxSubW, ctx.measureText(line).width);
+          if (state.textStroke) {
+            ctx.lineWidth = 5;
+            ctx.strokeStyle = 'rgba(0,0,0,0.55)';
+            ctx.strokeText(line, textX, ly);
+          }
+          ctx.fillText(line, textX, ly);
+        });
+
+        const totalTextH = titleSize + lines.length * (subSize * 1.45) + 30;
+        hitBoxes.text = {
+          x: textX - Math.max(maxSubW, 240) / 2 - 36,
+          y: textY - titleSize * 0.65,
+          w: Math.max(maxSubW, 240) + 72,
+          h: totalTextH + 24
+        };
+        ctx.restore();
+      }
+
+      // --- 版型 B：經典長輩風 ---
+      function drawElderTemplate(info, dateX, dateY, textX, textY, scale, font) {
+        ctx.save();
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.lineJoin = 'round';
+
+        // 日期區塊（白底金邊感）
+        const dateSize = Math.round(48 * scale);
+        const lunarSize = Math.round(34 * scale);
+        ctx.font = `900 ${dateSize}px ${font}`;
+        const dateLine = `${info.month}月${info.day}日 ${info.weekday}`;
+        const dateW = ctx.measureText(dateLine).width;
+
+        applyTextShadow(state.textShadow, 14, 'rgba(0,0,0,0.6)', 5);
+        if (state.textStroke) {
+          ctx.lineWidth = 14;
+          ctx.strokeStyle = '#FFFFFF';
+          ctx.strokeText(dateLine, dateX, dateY);
+        }
+        ctx.fillStyle = '#D9381E';
+        ctx.fillText(dateLine, dateX, dateY);
+
+        let dateBlockH = dateSize + 24;
+        if (state.showLunar && info.lunar) {
+          ctx.font = `700 ${lunarSize}px ${font}`;
+          const ly = dateY + dateSize * 1.15;
+          if (state.textStroke) {
+            ctx.lineWidth = 10;
+            ctx.strokeStyle = '#FFFFFF';
+            ctx.strokeText(info.lunar, dateX, ly);
+          }
+          ctx.fillStyle = '#B45309';
+          ctx.fillText(info.lunar, dateX, ly);
+          dateBlockH += lunarSize + 24;
+        }
+
+        hitBoxes.date = {
+          x: dateX - Math.max(dateW, 280) / 2 - 32,
+          y: dateY - dateSize * 0.75,
+          w: Math.max(dateW, 280) + 64,
+          h: dateBlockH + 20
+        };
+
+        // 文字區塊（鮮豔金黃暖色漸層 + 厚白描邊）
+        const titleSize = Math.round(124 * scale);
+        const subSize = Math.round(54 * scale);
+        const lines = (state.subtitle || '').split('\n').filter((l) => l.trim() !== '');
+
+        ctx.font = `900 ${titleSize}px ${font}`;
+        const titleW = ctx.measureText(state.title).width;
+
+        const goldGrad = ctx.createLinearGradient(0, textY - titleSize / 2, 0, textY + titleSize / 2);
+        goldGrad.addColorStop(0, '#FFF275');
+        goldGrad.addColorStop(0.5, '#FF9F1C');
+        goldGrad.addColorStop(1, '#E71D36');
+
+        applyTextShadow(state.textShadow, 18, 'rgba(0,0,0,0.65)', 8);
+        if (state.textStroke) {
+          ctx.lineWidth = 22;
+          ctx.strokeStyle = '#FFFFFF';
+          ctx.strokeText(state.title, textX, textY);
+        }
+        ctx.fillStyle = state.textColor === '#FFE066' ? goldGrad : state.textColor;
+        ctx.fillText(state.title, textX, textY);
+
+        let maxSubW = titleW;
+        ctx.font = `900 ${subSize}px ${font}`;
+        lines.forEach((line, idx) => {
+          const ly = textY + titleSize * 0.92 + idx * (subSize * 1.4);
+          maxSubW = Math.max(maxSubW, ctx.measureText(line).width);
+          if (state.textStroke) {
+            ctx.lineWidth = 14;
+            ctx.strokeStyle = '#FFFFFF';
+            ctx.strokeText(line, textX, ly);
+          }
+          ctx.fillStyle = '#E11D48';
+          ctx.fillText(line, textX, ly);
+        });
+
+        const totalTextH = titleSize + lines.length * (subSize * 1.4) + 34;
+        hitBoxes.text = {
+          x: textX - Math.max(maxSubW, 260) / 2 - 40,
+          y: textY - titleSize * 0.65,
+          w: Math.max(maxSubW, 260) + 80,
+          h: totalTextH + 24
+        };
+        ctx.restore();
+      }
+
+      // --- 版型 C：溫馨日曆風 ---
+      function drawCalendarTemplate(info, dateX, dateY, textX, textY, scale, font) {
+        ctx.save();
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+
+        // 霧面日曆卡片
+        const cardW = Math.round(350 * scale);
+        const cardH = Math.round((state.showLunar ? 350 : 300) * scale);
+        const cardX = dateX - cardW / 2;
+        const cardY = dateY - cardH / 2;
+
+        applyTextShadow(true, 30, 'rgba(0,0,0,0.28)', 12);
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.88)';
+        drawRoundedRect(cardX, cardY, cardW, cardH, 32);
+        ctx.fill();
+
+        // 卡片頂部暖色色條
+        applyTextShadow(false);
+        ctx.fillStyle = '#D97706';
+        ctx.save();
+        drawRoundedRect(cardX, cardY, cardW, cardH, 32);
+        ctx.clip();
+        ctx.fillRect(cardX, cardY, cardW, 74 * scale);
+        ctx.restore();
+
+        // 年月
+        ctx.fillStyle = '#FFFFFF';
+        ctx.font = `700 ${Math.round(30 * scale)}px ${font}`;
+        ctx.fillText(`${info.year} 年 ${info.month} 月`, dateX, cardY + 38 * scale);
+
+        // 大數字日期
+        ctx.fillStyle = '#2C2A29';
+        ctx.font = `700 ${Math.round(126 * scale)}px ${font}`;
+        ctx.fillText(String(info.day), dateX, cardY + 162 * scale);
+
+        // 星期
+        ctx.fillStyle = '#78716C';
+        ctx.font = `700 ${Math.round(30 * scale)}px ${font}`;
+        ctx.fillText(info.weekday, dateX, cardY + 248 * scale);
+
+        // 農曆
+        if (state.showLunar && info.lunar) {
+          ctx.fillStyle = '#B45309';
+          ctx.font = `500 ${Math.round(25 * scale)}px ${font}`;
+          ctx.fillText(info.lunar, dateX, cardY + 298 * scale);
+        }
+
+        hitBoxes.date = { x: cardX - 12, y: cardY - 12, w: cardW + 24, h: cardH + 24 };
+
+        // 下方問候文字
+        applyTextShadow(state.textShadow, 16, 'rgba(0,0,0,0.5)', 4);
+        ctx.fillStyle = state.textColor;
+        const titleSize = Math.round(78 * scale);
+        const subSize = Math.round(42 * scale);
+        const lines = (state.subtitle || '').split('\n').filter((l) => l.trim() !== '');
+
+        ctx.font = `700 ${titleSize}px ${font}`;
+        const titleW = ctx.measureText(state.title).width;
+        if (state.textStroke) {
+          ctx.lineWidth = 8;
+          ctx.strokeStyle = 'rgba(0,0,0,0.55)';
+          ctx.strokeText(state.title, textX, textY);
+        }
+        ctx.fillText(state.title, textX, textY);
+
+        let maxSubW = titleW;
+        ctx.font = `500 ${subSize}px ${font}`;
+        lines.forEach((line, idx) => {
+          const ly = textY + titleSize * 0.92 + idx * (subSize * 1.45);
+          maxSubW = Math.max(maxSubW, ctx.measureText(line).width);
+          if (state.textStroke) {
+            ctx.lineWidth = 5;
+            ctx.strokeStyle = 'rgba(0,0,0,0.55)';
+            ctx.strokeText(line, textX, ly);
+          }
+          ctx.fillText(line, textX, ly);
+        });
+
+        const totalTextH = titleSize + lines.length * (subSize * 1.45) + 28;
+        hitBoxes.text = {
+          x: textX - Math.max(maxSubW, 240) / 2 - 36,
+          y: textY - titleSize * 0.65,
+          w: Math.max(maxSubW, 240) + 72,
+          h: totalTextH + 24
+        };
+        ctx.restore();
+      }
+
+      // --- 版型 D：書法意境風 ---
+      function drawCalligraphyTemplate(info, dateX, dateY, textX, textY, scale, font) {
+        ctx.save();
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = state.textColor;
+
+        // 日期區塊
+        applyTextShadow(state.textShadow, 16, 'rgba(0,0,0,0.5)', 4);
+        const dateSize = Math.round(40 * scale);
+        const lunarSize = Math.round(30 * scale);
+
+        ctx.font = `700 ${dateSize}px ${font}`;
+        const dateLine = `${info.year}年${info.month}月${info.day}日・${info.shortWeekday}`;
+        const dateW = ctx.measureText(dateLine).width;
+        if (state.textStroke) {
+          ctx.lineWidth = 6;
+          ctx.strokeStyle = 'rgba(0,0,0,0.55)';
+          ctx.strokeText(dateLine, dateX, dateY);
+        }
+        ctx.fillText(dateLine, dateX, dateY);
+
+        let dateBlockH = dateSize + 24;
+        if (state.showLunar && info.lunar) {
+          ctx.font = `400 ${lunarSize}px ${font}`;
+          ctx.globalAlpha = 0.9;
+          ctx.fillText(info.lunar, dateX, dateY + dateSize * 1.2);
+          ctx.globalAlpha = 1;
+          dateBlockH += lunarSize + 22;
+        }
+
+        hitBoxes.date = {
+          x: dateX - Math.max(dateW, 260) / 2 - 30,
+          y: dateY - dateSize * 0.75,
+          w: Math.max(dateW, 260) + 60,
+          h: dateBlockH + 20
+        };
+
+        // 文字區塊 + 精緻朱紅印章
+        const titleSize = Math.round(100 * scale);
+        const subSize = Math.round(44 * scale);
+        const lines = (state.subtitle || '').split('\n').filter((l) => l.trim() !== '');
+
+        ctx.font = `700 ${titleSize}px ${font}`;
+        const titleW = ctx.measureText(state.title).width;
+        if (state.textStroke) {
+          ctx.lineWidth = 8;
+          ctx.strokeStyle = 'rgba(0,0,0,0.55)';
+          ctx.strokeText(state.title, textX - 24, textY);
+        }
+        ctx.fillText(state.title, textX - 24, textY);
+
+        // 繪製朱紅方形落款印章（「早安」）
+        const stampSize = Math.round(62 * scale);
+        const stampX = textX + titleW / 2 + 4;
+        const stampY = textY - stampSize / 2;
+        ctx.save();
+        applyTextShadow(false);
+        ctx.fillStyle = '#B91C1C';
+        drawRoundedRect(stampX, stampY, stampSize, stampSize, 8);
+        ctx.fill();
+        ctx.strokeStyle = '#FCA5A5';
+        ctx.lineWidth = 2;
+        drawRoundedRect(stampX + 4, stampY + 4, stampSize - 8, stampSize - 8, 5);
+        ctx.stroke();
+
+        ctx.fillStyle = '#FEF2F2';
+        ctx.font = `700 ${Math.round(24 * scale)}px ${font}`;
+        ctx.fillText('早', stampX + stampSize / 2, stampY + stampSize * 0.34);
+        ctx.fillText('安', stampX + stampSize / 2, stampY + stampSize * 0.70);
+        ctx.restore();
+
+        // 副標題
+        let maxSubW = titleW + stampSize + 20;
+        ctx.font = `400 ${subSize}px ${font}`;
+        lines.forEach((line, idx) => {
+          const ly = textY + titleSize * 0.95 + idx * (subSize * 1.48);
+          maxSubW = Math.max(maxSubW, ctx.measureText(line).width);
+          if (state.textStroke) {
+            ctx.lineWidth = 5;
+            ctx.strokeStyle = 'rgba(0,0,0,0.55)';
+            ctx.strokeText(line, textX, ly);
+          }
+          ctx.fillText(line, textX, ly);
+        });
+
+        const totalTextH = titleSize + lines.length * (subSize * 1.48) + 32;
+        hitBoxes.text = {
+          x: textX - Math.max(maxSubW, 260) / 2 - 40,
+          y: textY - titleSize * 0.65,
+          w: Math.max(maxSubW, 260) + 80,
+          h: totalTextH + 24
+        };
+        ctx.restore();
+      }
+
+      // ==========================================
+      // 5. 畫布互動拖曳（滑鼠 + 手機觸控）
+      // ==========================================
+      function getCanvasPoint(clientX, clientY) {
+        const rect = canvas.getBoundingClientRect();
+        const scaleX = canvas.width / rect.width;
+        const scaleY = canvas.height / rect.height;
+        return {
+          x: (clientX - rect.left) * scaleX,
+          y: (clientY - rect.top) * scaleY
+        };
+      }
+
+      function hitTest(px, py) {
+        // 優先判定文字區塊，再判定日期區塊
+        for (const key of ['text', 'date']) {
+          const b = hitBoxes[key];
+          if (px >= b.x && px <= b.x + b.w && py >= b.y && py <= b.y + b.h) {
+            return key;
+          }
+        }
+        return null;
+      }
+
+      function handlePointerDown(clientX, clientY, event) {
+        const pt = getCanvasPoint(clientX, clientY);
+        const hit = hitTest(pt.x, pt.y);
+        state.activeBlock = hit;
+
+        if (hit) {
+          if (event && event.cancelable) event.preventDefault();
+          state.isDragging = true;
+          const pos = hit === 'date' ? state.datePos : state.textPos;
+          state.dragOffset.x = pt.x - pos.x * canvas.width;
+          state.dragOffset.y = pt.y - pos.y * canvas.height;
+        }
+        renderCanvas();
+      }
+
+      function handlePointerMove(clientX, clientY, event) {
+        if (!state.isDragging || !state.activeBlock) return;
+        if (event && event.cancelable) event.preventDefault();
+
+        const pt = getCanvasPoint(clientX, clientY);
+        const nx = Math.max(0.08, Math.min(0.92, (pt.x - state.dragOffset.x) / canvas.width));
+        const ny = Math.max(0.06, Math.min(0.94, (pt.y - state.dragOffset.y) / canvas.height));
+
+        if (state.activeBlock === 'date') {
+          state.datePos = { x: nx, y: ny };
+        } else {
+          state.textPos = { x: nx, y: ny };
+        }
+        renderCanvas();
+      }
+
+      function handlePointerUp() {
+        if (state.isDragging) {
+          state.isDragging = false;
+          renderCanvas();
+        }
+      }
+
+      // 滑鼠事件
+      canvas.addEventListener('mousedown', (e) => handlePointerDown(e.clientX, e.clientY, e));
+      window.addEventListener('mousemove', (e) => handlePointerMove(e.clientX, e.clientY, e));
+      window.addEventListener('mouseup', handlePointerUp);
+
+      // 觸控事件
+      canvas.addEventListener(
+        'touchstart',
+        (e) => {
+          if (e.touches.length === 1) {
+            handlePointerDown(e.touches[0].clientX, e.touches[0].clientY, e);
+          }
+        },
+        { passive: false }
+      );
+      canvas.addEventListener(
+        'touchmove',
+        (e) => {
+          if (e.touches.length === 1) {
+            handlePointerMove(e.touches[0].clientX, e.touches[0].clientY, e);
+          }
+        },
+        { passive: false }
+      );
+      canvas.addEventListener('touchend', handlePointerUp);
+
+      // ==========================================
+      // 6. 匯出、複製與分享到 LINE
+      // ==========================================
+      let toastTimer = null;
+      function showToast(msg) {
+        toastEl.textContent = msg;
+        toastEl.classList.remove('opacity-0', 'translate-y-3', 'pointer-events-none');
+        toastEl.classList.add('opacity-100', 'translate-y-0');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          toastEl.classList.add('opacity-0', 'translate-y-3', 'pointer-events-none');
+          toastEl.classList.remove('opacity-100', 'translate-y-0');
+        }, 2800);
+      }
+
+      function exportCanvasBlob() {
+        return new Promise((resolve, reject) => {
+          renderCanvas(true); // 隱藏虛線框
+          canvas.toBlob((blob) => {
+            renderCanvas(false); // 恢復編輯畫面
+            if (blob) resolve(blob);
+            else reject(new Error('圖片產生失敗'));
+          }, 'image/png');
+        });
+      }
+
+      function getExportFileName() {
+        const cleanDate = (state.dateStr || getTodayISO()).replace(/-/g, '');
+        return `早安圖_${cleanDate}.png`;
+      }
+
+      async function copyImageToClipboard(silentSuccessMsg) {
+        try {
+          const blob = await exportCanvasBlob();
+          if (navigator.clipboard && window.ClipboardItem) {
+            await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+            showToast(silentSuccessMsg || '已複製高解析度圖片，可直接貼上！');
+            return true;
+          }
+          showToast('此瀏覽器不支援複製圖片，請改用「下載 PNG」');
+          return false;
+        } catch (err) {
+          showToast('複製失敗，請改用「下載 PNG」儲存圖片');
+          return false;
+        }
+      }
+
+      // 分享到 LINE（優先手機原生分享，電腦版自動引導複製貼上）
+      shareLineBtn.addEventListener('click', async () => {
+        try {
+          const blob = await exportCanvasBlob();
+          const file = new File([blob], getExportFileName(), { type: 'image/png' });
+
+          if (navigator.canShare && navigator.canShare({ files: [file] })) {
+            await navigator.share({
+              files: [file],
+              title: state.title || '早安',
+              text: `${state.title}，${state.subtitle}`
+            });
+            return;
+          }
+          // 電腦版或不支援檔案分享時，自動複製並提示貼上 LINE
+          await copyImageToClipboard('已複製圖片！請直接到 LINE 聊天室貼上（Ctrl+V / Cmd+V）');
+        } catch (err) {
+          if (err && err.name !== 'AbortError') {
+            await copyImageToClipboard('已複製圖片！請直接到 LINE 聊天室貼上');
+          }
+        }
+      });
+
+      // 一鍵複製圖片
+      copyImgBtn.addEventListener('click', () => copyImageToClipboard());
+
+      // 下載 PNG
+      downloadBtn.addEventListener('click', async () => {
+        try {
+          const blob = await exportCanvasBlob();
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = getExportFileName();
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          URL.revokeObjectURL(url);
+          showToast(`已下載 ${getExportFileName()}`);
+        } catch (err) {
+          showToast('下載失敗，請稍後再試');
+        }
+      });
+
+      // ==========================================
+      // 7. UI 控制事件綁定
+      // ==========================================
+      function syncAdvancedUI() {
+        fontBtns.forEach((btn) => {
+          const active = btn.dataset.font === state.fontFamily;
+          btn.classList.toggle('border-amber-500', active);
+          btn.classList.toggle('border-2', active);
+          btn.classList.toggle('bg-amber-50/50', active);
+          btn.classList.toggle('border-stone-200', !active);
+          btn.classList.toggle('bg-white', !active);
+        });
+        colorSwatches.forEach((sw) => {
+          const active = sw.dataset.color.toLowerCase() === state.textColor.toLowerCase();
+          sw.classList.toggle('border-amber-500', active);
+          sw.classList.toggle('border-2', active);
+          sw.classList.toggle('border-stone-300', !active);
+        });
+        customColorInput.value = state.textColor;
+        shadowToggle.checked = state.textShadow;
+        strokeToggle.checked = state.textStroke;
+      }
+
+      function updateLunarPreview() {
+        const info = getDateInfo();
+        lunarPreviewText.textContent = info.lunar || '無法取得農曆';
+      }
+
+      // 比例切換
+      function setRatio(ratio) {
+        state.ratio = ratio;
+        const is45 = ratio === '4:5';
+        ratio45Btn.className = is45
+          ? 'px-3 py-1.5 text-xs font-semibold rounded-lg transition-all bg-white text-ink shadow-sm'
+          : 'px-3 py-1.5 text-xs font-semibold rounded-lg transition-all text-stone-500 hover:text-ink';
+        ratio916Btn.className = !is45
+          ? 'px-3 py-1.5 text-xs font-semibold rounded-lg transition-all bg-white text-ink shadow-sm'
+          : 'px-3 py-1.5 text-xs font-semibold rounded-lg transition-all text-stone-500 hover:text-ink';
+        renderCanvas();
+      }
+      ratio45Btn.addEventListener('click', () => setRatio('4:5'));
+      ratio916Btn.addEventListener('click', () => setRatio('9:16'));
+
+      // 圖片上傳與拖放
+      function handleImageFile(file) {
+        if (!file || !file.type.startsWith('image/')) {
+          showToast('請上傳 JPG、PNG 或 WebP 圖片檔案');
+          return;
+        }
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          const img = new Image();
+          img.onload = () => {
+            state.image = img;
+            state.imageZoom = 1.0;
+            zoomRange.value = 1.0;
+            zoomVal.textContent = '100%';
+            resetBgBtn.classList.remove('hidden');
+            renderCanvas();
+            showToast('照片已套用！');
+          };
+          img.src = e.target.result;
+        };
+        reader.readAsDataURL(file);
+      }
+
+      imageInput.addEventListener('change', (e) => {
+        if (e.target.files && e.target.files[0]) {
+          handleImageFile(e.target.files[0]);
+        }
+      });
+
+      dropZone.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        dropZone.classList.add('border-amber-500', 'bg-amber-50/60');
+      });
+      dropZone.addEventListener('dragleave', () => {
+        dropZone.classList.remove('border-amber-500', 'bg-amber-50/60');
+      });
+      dropZone.addEventListener('drop', (e) => {
+        e.preventDefault();
+        dropZone.classList.remove('border-amber-500', 'bg-amber-50/60');
+        if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+          handleImageFile(e.dataTransfer.files[0]);
+        }
+      });
+
+      resetBgBtn.addEventListener('click', () => {
+        state.image = null;
+        imageInput.value = '';
+        resetBgBtn.classList.add('hidden');
+        renderCanvas();
+      });
+
+      // 縮放與遮罩
+      zoomRange.addEventListener('input', (e) => {
+        state.imageZoom = parseFloat(e.target.value);
+        zoomVal.textContent = `${Math.round(state.imageZoom * 100)}%`;
+        renderCanvas();
+      });
+
+      overlayRange.addEventListener('input', (e) => {
+        state.overlayOpacity = parseFloat(e.target.value);
+        overlayVal.textContent = `${Math.round(state.overlayOpacity * 100)}%`;
+        renderCanvas();
+      });
+
+      // 版型切換
+      templateBtns.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const tpl = btn.dataset.template;
+          state.template = tpl;
+          const def = TEMPLATE_DEFAULTS[tpl];
+          state.fontFamily = def.font;
+          state.textColor = def.color;
+          state.textShadow = def.shadow;
+          state.textStroke = def.stroke;
+          state.datePos = { ...def.datePos };
+          state.textPos = { ...def.textPos };
+          state.activeBlock = null;
+
+          templateBtns.forEach((b) => {
+            const active = b.dataset.template === tpl;
+            b.classList.toggle('border-amber-500', active);
+            b.classList.toggle('border-2', active);
+            b.classList.toggle('bg-amber-50/50', active);
+            b.classList.toggle('border-stone-200', !active);
+            b.classList.toggle('bg-white', !active);
+          });
+
+          syncAdvancedUI();
+          renderCanvas();
+        });
+      });
+
+      // 重置位置
+      resetPosBtn.addEventListener('click', () => {
+        const def = TEMPLATE_DEFAULTS[state.template];
+        state.datePos = { ...def.datePos };
+        state.textPos = { ...def.textPos };
+        state.activeBlock = null;
+        renderCanvas();
+        showToast('已重置日期與文字位置');
+      });
+
+      // 日期與農曆
+      dateInput.value = state.dateStr;
+      dateInput.addEventListener('change', (e) => {
+        if (e.target.value) {
+          state.dateStr = e.target.value;
+          updateLunarPreview();
+          renderCanvas();
+        }
+      });
+
+      showLunarToggle.addEventListener('change', (e) => {
+        state.showLunar = e.target.checked;
+        renderCanvas();
+      });
+
+      // 文字與隨機金句
+      titleInput.addEventListener('input', (e) => {
+        state.title = e.target.value;
+        renderCanvas();
+      });
+
+      subtitleInput.addEventListener('input', (e) => {
+        state.subtitle = e.target.value;
+        renderCanvas();
+      });
+
+      randomQuoteBtn.addEventListener('click', () => {
+        const others = QUOTES.filter((q) => q !== state.subtitle);
+        const picked = others[Math.floor(Math.random() * others.length)];
+        state.subtitle = picked;
+        subtitleInput.value = picked;
+        renderCanvas();
+      });
+
+      // 進階微調收合
+      advancedToggleBtn.addEventListener('click', () => {
+        const isHidden = advancedPanel.classList.toggle('hidden');
+        advancedChevron.style.transform = isHidden ? 'rotate(0deg)' : 'rotate(180deg)';
+      });
+
+      // 字型、大小、顏色、陰影、描邊
+      fontBtns.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.fontFamily = btn.dataset.font;
+          syncAdvancedUI();
+          renderCanvas();
+        });
+      });
+
+      fontScaleRange.addEventListener('input', (e) => {
+        state.fontScale = parseFloat(e.target.value);
+        fontScaleVal.textContent = `${Math.round(state.fontScale * 100)}%`;
+        renderCanvas();
+      });
+
+      colorSwatches.forEach((sw) => {
+        sw.addEventListener('click', () => {
+          state.textColor = sw.dataset.color;
+          syncAdvancedUI();
+          renderCanvas();
+        });
+      });
+
+      customColorInput.addEventListener('input', (e) => {
+        state.textColor = e.target.value;
+        syncAdvancedUI();
+        renderCanvas();
+      });
+
+      shadowToggle.addEventListener('change', (e) => {
+        state.textShadow = e.target.checked;
+        renderCanvas();
+      });
+
+      strokeToggle.addEventListener('change', (e) => {
+        state.textStroke = e.target.checked;
+        renderCanvas();
+      });
+
+      // ==========================================
+      // 8. 初始化與字型載入完成後重繪
+      // ==========================================
+      updateLunarPreview();
+      syncAdvancedUI();
+      renderCanvas();
+
+      if (document.fonts && document.fonts.ready) {
+        document.fonts.ready.then(() => {
+          renderCanvas();
+        });
+      }
+    })();
+  </script>
+</body>
+</html>
